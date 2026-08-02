@@ -139,7 +139,7 @@ class ChessAI(private val difficulty: Difficulty) {
         if (depth == 0) {
             return color * evaluate(board)
         }
-        val moves = board.legalMoves(color)
+        val moves = board.legalMoves(color).toMutableList()
         if (moves.isEmpty()) {
             return if (board.isInCheck(color)) -100000 - depth else 0
         }
