@@ -15,8 +15,8 @@ class ChessView @JvmOverloads constructor(
 ) : View(context, attrs) {
 
     interface Listener {
-        /** Викликається одразу після того, як гравець (людина) зробив хід. */
-        fun onHumanMoveMade()
+        /** Викликається одразу після того, як гравець (людина) зробив хід. Передає сам хід і його SAN-запис. */
+        fun onHumanMoveMade(move: Move, san: String)
         /** Потрібно показати гравцю вибір фігури для перетворення пішака. */
         fun onPromotionNeeded(color: Int, onChosen: (Int) -> Unit)
     }
@@ -26,9 +26,15 @@ class ChessView @JvmOverloads constructor(
     var interactionEnabled = true
     var humanColor = WHITE
 
+    /** Останній зроблений хід (людиною чи AI) — підсвічується на дошці. Можна виставляти ззовні (напр. після ходу AI). */
+    var lastMove: Move? = null
+        set(value) {
+            field = value
+            invalidate()
+        }
+
     private var selectedSquare = -1
     private var legalTargetsForSelected: List<Move> = emptyList()
-    private var boardOrigin = 0f
     private var cellSize = 0f
 
     private val lightColor = Color.parseColor("#EEEED2")
@@ -36,6 +42,7 @@ class ChessView @JvmOverloads constructor(
     private val selectedColor = Color.parseColor("#F6F669")
     private val targetColor = Color.parseColor("#66000000")
     private val checkColor = Color.parseColor("#E06666")
+    private val lastMoveColor = Color.parseColor("#809ECAE8")
 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val piecePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -60,6 +67,7 @@ class ChessView @JvmOverloads constructor(
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val checkedKingSq = if (board.isInCheck(board.sideToMove)) board.findKing(board.sideToMove) else -1
+        val lm = lastMove
 
         for (row in 0 until 8) {
             for (col in 0 until 8) {
@@ -70,6 +78,10 @@ class ChessView @JvmOverloads constructor(
                 val top = row * cellSize
                 canvas.drawRect(left, top, left + cellSize, top + cellSize, paint)
 
+                if (lm != null && (sq == lm.from || sq == lm.to)) {
+                    paint.color = lastMoveColor
+                    canvas.drawRect(left, top, left + cellSize, top + cellSize, paint)
+                }
                 if (sq == checkedKingSq) {
                     paint.color = checkColor
                     canvas.drawRect(left, top, left + cellSize, top + cellSize, paint)
@@ -159,11 +171,16 @@ class ChessView @JvmOverloads constructor(
     }
 
     private fun applyMove(move: Move) {
+        val baseSan = San.baseSan(board, move)
         board.makeMove(move)
+        val suffix = San.checkSuffix(board, board.sideToMove)
+        val fullSan = baseSan + suffix
+
         selectedSquare = -1
         legalTargetsForSelected = emptyList()
+        lastMove = move
         invalidate()
-        listener?.onHumanMoveMade()
+        listener?.onHumanMoveMade(move, fullSan)
     }
 
     fun refresh() {
